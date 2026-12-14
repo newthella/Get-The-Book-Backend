@@ -1,0 +1,35 @@
+{
+  "name": "elvira-get-the-book-be",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "dev": "nodemon --env-file=.env index.js",
+    "start": "node --env-file=.env index.js",
+    "test": "jest",
+    "test:coverage": "jest --coverage",
+    "lint": "eslint .",
+    "db:schema": "node --env-file-if-exists=.env src/db/run-sql.js schema",
+    "db:schema:test": "node --env-file-if-exists=.env.test src/db/run-sql.js schema --test",
+    "db:seed": "node --env-file-if-exists=.env src/db/run-sql.js seed"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "dependencies": {
+    "cors": "^2.8.6",
+    "express": "^5.3.0",
+    "express-rate-limit": "^8.7.5",
+    "multer": "^2.5.0",
+    "mysql2": "^3.26.4"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.16.0",
+    "globals": "^17.15.0",
+    "jest": "^30.5.2",
+    "nodemon": "^3.1.14",
+    "supertest": "^7.3.2"
+  }
+}

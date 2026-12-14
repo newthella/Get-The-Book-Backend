@@ -1,0 +1,208 @@
+{
+  "info": {
+    "_postman_id": "3738a2fb-ad26-48cf-b9ef-52fa01d6d517",
+    "name": "Get The Book API - 1.0.0 candidate",
+    "description": "Run every request in order against an isolated local test database. Set baseUrl, apiKey and confirmTestDatabase in this collection's Variables tab only; select No environment. No global or environment variables are read or written. B003 and ISBN 9789797805302 must be unused. Select a real PNG/JPEG/WebP and a non-image file in the two form-data requests. Read postman-run.md first. Runner results are pending; skipped requests are not a successful run.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "" },
+    { "key": "apiKey", "value": "" },
+    { "key": "confirmTestDatabase", "value": "" },
+    { "key": "bookId", "value": "B003" },
+    { "key": "ownedBookId", "value": "" },
+    { "key": "safeToCreate", "value": "" },
+    { "key": "coverUrl", "value": "" }
+  ],
+  "event": [{ "listen": "prerequest", "script": { "type": "text/javascript", "exec": [
+    "const baseUrl = pm.collectionVariables.get('baseUrl') || '';",
+    "const apiKey = pm.collectionVariables.get('apiKey') || '';",
+    "const database = pm.collectionVariables.get('confirmTestDatabase') || '';",
+    "const valid = /^http:\\/\\/(localhost|127\\.0\\.0\\.1)(:[0-9]+)?$/.test(baseUrl) && apiKey.length >= 32 && /^[A-Za-z0-9_]+_test$/.test(database);",
+    "pm.test('Collection-local test configuration is valid', () => pm.expect(valid).to.eql(true));",
+    "if (!valid) { throw new Error('Isi baseUrl (http://127.0.0.1:3000), apiKey (>= 32 karakter), dan confirmTestDatabase (*_test) di tab Variables collection.'); }",
+    "if (pm.info.requestName === '01 Health') { pm.collectionVariables.set('bookId', 'B003'); pm.collectionVariables.unset('ownedBookId'); pm.collectionVariables.unset('safeToCreate'); pm.collectionVariables.unset('coverUrl'); }",
+    "for (const name of ['baseUrl', 'apiKey', 'bookId', 'coverUrl']) { pm.variables.set(name, pm.collectionVariables.get(name) || ''); }",
+    "const isDelete = pm.request.method === 'DELETE';",
+    "const allowed = !isDelete || pm.collectionVariables.get('ownedBookId') === 'B003';",
+    "if (!allowed) { pm.test('Delete requires owned test book created by 04 Create book', () => pm.expect(allowed).to.eql(true)); throw new Error('Jalankan 04 Create book terlebih dahulu sebelum menghapus B003.'); }"
+  ] } }],
+  "item": [
+    {
+      "name": "01 Health",
+      "request": { "method": "GET", "url": "{{baseUrl}}/api/health" },
+      "event": [{ "listen": "test", "script": { "exec": [
+        "pm.test('status is 200', () => pm.response.to.have.status(200));",
+        "pm.test('database is up', () => pm.expect(pm.response.json().data).to.eql({status:'ok', database:'up'}));"
+      ] } }]
+    },
+    {
+      "name": "02 Book options",
+      "request": { "method": "GET", "url": "{{baseUrl}}/api/book-options" },
+      "event": [{ "listen": "test", "script": { "exec": [
+        "pm.test('status is 200', () => pm.response.to.have.status(200));",
+        "pm.test('genre options include Komedi', () => pm.expect(pm.response.json().data.genres).to.include('Komedi'));"
+      ] } }]
+    },
+    {
+      "name": "03 Preflight reserved ID is absent",
+      "request": { "method": "GET", "url": "{{baseUrl}}/api/books/{{bookId}}" },
+      "event": [{ "listen": "test", "script": { "exec": [
+        "pm.test('reserved ID is absent: 404', () => pm.response.to.have.status(404));",
+        "pm.test('error is BOOK_NOT_FOUND', () => pm.expect(pm.response.json().error.code).to.eql('BOOK_NOT_FOUND'));",
+        "pm.collectionVariables.set('safeToCreate', pm.response.code === 404 && pm.response.json().error.code === 'BOOK_NOT_FOUND' ? 'yes' : 'no');"
+      ] } }]
+    },
+    {
+      "name": "04 Create book",
+      "request": {
+        "method": "POST", "url": "{{baseUrl}}/api/books",
+        "header": [{ "key": "x-api-key", "value": "{{apiKey}}" }, { "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "options": { "raw": { "language": "json" } }, "raw": "{\"id\":\"{{bookId}}\",\"title\":\"Manusia Setengah Salmon\",\"genre\":\"Komedi\",\"author\":\"Raditya Dika\",\"publisher\":\"Gagas Media\",\"language\":\"Indonesia\",\"physicalDescription\":\"Kondisi baik\",\"publicationYear\":2011,\"isbnIssn\":\"978-979-780-530-2\",\"stock\":4,\"synopsis\":\"Cerita humor.\"}" }
+      },
+      "event": [{ "listen": "test", "script": { "exec": [
+        "pm.test('status is 201', () => pm.response.to.have.status(201));",
+        "pm.test('ID and Location match', () => { pm.expect(pm.response.json().data.id).to.eql('B003'); pm.expect(pm.response.headers.get('Location')).to.eql('/api/books/B003'); });",
+        "pm.collectionVariables.unset('safeToCreate');",
+        "if (pm.response.code === 201 && pm.response.json().data.id === 'B003') { pm.collectionVariables.set('ownedBookId', 'B003'); pm.collectionVariables.set('bookId', pm.response.json().data.id); }"
+      ] } }]
+    },
+    {
+      "name": "05 Duplicate ID",
+      "request": {
+        "method": "POST", "url": "{{baseUrl}}/api/books",
+        "header": [{ "key": "x-api-key", "value": "{{apiKey}}" }, { "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\"id\":\"{{bookId}}\",\"title\":\"Duplicate ID probe\",\"genre\":\"Komedi\",\"author\":\"Tester\",\"publisher\":\"Test\",\"language\":\"Indonesia\",\"publicationYear\":2011,\"isbnIssn\":\"979-3062-79-7\",\"stock\":4}" }
+      },
+      "event": [{ "listen": "test", "script": { "exec": [
+        "pm.test('status is 409', () => pm.response.to.have.status(409));",
+        "pm.test('exact duplicate ID error', () => { const error = pm.response.json().error; pm.expect(error.code).to.eql('BOOK_ID_CONFLICT'); pm.expect(error.message).to.eql('ID buku sudah terdaftar di katalog'); });"
+      ] } }]
+    },
+    {
+      "name": "06 Duplicate ISBN",
+      "request": {
+        "method": "POST", "url": "{{baseUrl}}/api/books",
+        "header": [{ "key": "x-api-key", "value": "{{apiKey}}" }, { "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\"id\":\"PM-ISBN-CONFLICT\",\"title\":\"Duplicate ISBN probe\",\"genre\":\"Komedi\",\"author\":\"Tester\",\"publisher\":\"Test\",\"language\":\"Indonesia\",\"publicationYear\":2011,\"isbnIssn\":\"9789797805302\",\"stock\":4}" }
+      },
+      "event": [{ "listen": "test", "script": { "exec": [
+        "pm.test('status is 409', () => pm.response.to.have.status(409));",
+        "pm.test('error is ISBN_CONFLICT', () => pm.expect(pm.response.json().error.code).to.eql('ISBN_CONFLICT'));"
+      ] } }]
+    },
+    {
+      "name": "07 Detail",
+      "request": { "method": "GET", "url": "{{baseUrl}}/api/books/{{bookId}}" },
+      "event": [{ "listen": "test", "script": { "exec": [
+        "pm.test('status is 200', () => pm.response.to.have.status(200));",
+        "pm.test('book is persisted with UTC dates', () => { const book=pm.response.json().data; pm.expect(book.id).to.eql('B003'); pm.expect(book.title).to.eql('Manusia Setengah Salmon'); pm.expect(book.createdAt).to.match(/Z$/); pm.expect(book).not.to.have.property('coverFile'); });"
+      ] } }]
+    },
+    {
+      "name": "08 Search and genre filter",
+      "request": { "method": "GET", "url": "{{baseUrl}}/api/books?q=salmon&genre=Komedi&page=1&limit=10" },
+      "event": [{ "listen": "test", "script": { "exec": [
+        "pm.test('status is 200', () => pm.response.to.have.status(200));",
+        "pm.test('matching book and pagination', () => { const result=pm.response.json(); pm.expect(result.data.map(book=>book.id)).to.include('B003'); pm.expect(result.meta.page).to.eql(1); pm.expect(result.meta.limit).to.eql(10); });"
+      ] } }]
+    },
+    {
+      "name": "09 Invalid unknown status field",
+      "request": {
+        "method": "PUT", "url": "{{baseUrl}}/api/books/{{bookId}}",
+        "header": [{ "key": "x-api-key", "value": "{{apiKey}}" }, { "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\"title\":\"Manusia Setengah Salmon\",\"genre\":\"Komedi\",\"author\":\"Raditya Dika\",\"publisher\":\"Gagas Media\",\"language\":\"Indonesia\",\"publicationYear\":2011,\"isbnIssn\":\"978-979-780-530-2\",\"stock\":0,\"status\":\"AVAILABLE\"}" }
+      },
+      "event": [{ "listen": "test", "script": { "exec": [
+        "pm.test('status is 400', () => pm.response.to.have.status(400));",
+        "pm.test('error is VALIDATION_ERROR for status', () => { const error=pm.response.json().error; pm.expect(error.code).to.eql('VALIDATION_ERROR'); pm.expect(error.details.map(item=>item.field)).to.include('status'); });"
+      ] } }]
+    },
+    {
+      "name": "10 Invalid ISBN checksum",
+      "request": {
+        "method": "PUT", "url": "{{baseUrl}}/api/books/{{bookId}}",
+        "header": [{ "key": "x-api-key", "value": "{{apiKey}}" }, { "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\"title\":\"Manusia Setengah Salmon\",\"genre\":\"Komedi\",\"author\":\"Raditya Dika\",\"publisher\":\"Gagas Media\",\"language\":\"Indonesia\",\"publicationYear\":2011,\"isbnIssn\":\"978-979-780-530-8\",\"stock\":4}" }
+      },
+      "event": [{ "listen": "test", "script": { "exec": [
+        "pm.test('status is 400', () => pm.response.to.have.status(400));",
+        "pm.test('error is VALIDATION_ERROR for ISBN', () => { const error=pm.response.json().error; pm.expect(error.code).to.eql('VALIDATION_ERROR'); pm.expect(error.details.map(item=>item.field)).to.include('isbnIssn'); });"
+      ] } }]
+    },
+    {
+      "name": "11 Unauthorized update",
+      "request": { "method": "PUT", "url": "{{baseUrl}}/api/books/{{bookId}}", "auth": { "type": "noauth" }, "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{}" } },
+      "event": [{ "listen": "test", "script": { "exec": [
+        "pm.test('status is 401', () => pm.response.to.have.status(401));",
+        "pm.test('error is UNAUTHORIZED', () => pm.expect(pm.response.json().error.code).to.eql('UNAUTHORIZED'));"
+      ] } }]
+    },
+    {
+      "name": "12 Update book",
+      "request": {
+        "method": "PUT", "url": "{{baseUrl}}/api/books/{{bookId}}",
+        "header": [{ "key": "x-api-key", "value": "{{apiKey}}" }, { "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\"title\":\"Manusia Setengah Salmon\",\"genre\":\"Komedi\",\"author\":\"Raditya Dika\",\"publisher\":\"Gagas Media\",\"language\":\"Indonesia\",\"physicalDescription\":\"Diperbarui melalui Postman\",\"publicationYear\":2011,\"isbnIssn\":\"978-979-780-530-2\",\"stock\":0,\"synopsis\":\"Cerita humor.\"}" }
+      },
+      "event": [{ "listen": "test", "script": { "exec": [
+        "pm.test('status is 200', () => pm.response.to.have.status(200));",
+        "pm.test('stock and status changed, ID preserved', () => { const book=pm.response.json().data; pm.expect(book.id).to.eql('B003'); pm.expect(book.stock).to.eql(0); pm.expect(book.status).to.eql('UNAVAILABLE'); });"
+      ] } }]
+    },
+    {
+      "name": "13 Upload non-image - choose fake.png",
+      "request": { "method": "PUT", "url": "{{baseUrl}}/api/books/{{bookId}}/cover", "header": [{ "key": "x-api-key", "value": "{{apiKey}}" }], "body": { "mode": "formdata", "formdata": [{ "key": "cover", "type": "file", "src": "" }] } },
+      "event": [{ "listen": "test", "script": { "exec": [
+        "pm.test('status is 415', () => pm.response.to.have.status(415));",
+        "pm.test('error is COVER_UNSUPPORTED_TYPE', () => pm.expect(pm.response.json().error.code).to.eql('COVER_UNSUPPORTED_TYPE'));"
+      ] } }]
+    },
+    {
+      "name": "14 Upload cover - choose real image",
+      "request": { "method": "PUT", "url": "{{baseUrl}}/api/books/{{bookId}}/cover", "header": [{ "key": "x-api-key", "value": "{{apiKey}}" }], "body": { "mode": "formdata", "formdata": [{ "key": "cover", "type": "file", "src": "" }] } },
+      "event": [{ "listen": "test", "script": { "exec": [
+        "pm.test('status is 200', () => pm.response.to.have.status(200));",
+        "pm.test('cover URL uses generated raster name', () => pm.expect(pm.response.json().data.coverUrl).to.match(/^\\/uploads\\/covers\\/[0-9a-f-]{36}\\.(jpg|png|webp)$/));",
+        "if (pm.response.code === 200) { pm.collectionVariables.set('coverUrl', pm.response.json().data.coverUrl); }"
+      ] } }]
+    },
+    {
+      "name": "15 Serve uploaded cover",
+      "event": [{ "listen": "prerequest", "script": { "exec": [
+        "const ready = /^\\/uploads\\/covers\\/[0-9a-f-]{36}\\.(jpg|png|webp)$/.test(pm.collectionVariables.get('coverUrl') || '');",
+        "pm.test('Upload produced a safe cover URL', () => pm.expect(ready).to.eql(true));",
+        "if (!ready) { throw new Error('Jalankan 14 Upload cover terlebih dahulu agar coverUrl terisi.'); }"
+      ] } }, { "listen": "test", "script": { "exec": [
+        "pm.test('status is 200', () => pm.response.to.have.status(200));",
+        "pm.test('raster with nosniff', () => { pm.expect(pm.response.headers.get('X-Content-Type-Options')).to.eql('nosniff'); pm.expect(pm.response.headers.get('Content-Type')).to.match(/^image\\/(jpeg|png|webp)/); });"
+      ] } }],
+      "request": { "method": "GET", "url": "{{baseUrl}}{{coverUrl}}" }
+    },
+    {
+      "name": "16 Pagination boundary",
+      "request": { "method": "GET", "url": "{{baseUrl}}/api/books?limit=1000" },
+      "event": [{ "listen": "test", "script": { "exec": [
+        "pm.test('status is 400', () => pm.response.to.have.status(400));",
+        "pm.test('error is VALIDATION_ERROR', () => pm.expect(pm.response.json().error.code).to.eql('VALIDATION_ERROR'));"
+      ] } }]
+    },
+    {
+      "name": "17 Delete owned test book",
+      "request": { "method": "DELETE", "url": "{{baseUrl}}/api/books/{{bookId}}", "header": [{ "key": "x-api-key", "value": "{{apiKey}}" }] },
+      "event": [{ "listen": "test", "script": { "exec": [
+        "pm.test('status is 204 with empty body', () => { pm.response.to.have.status(204); pm.expect(pm.response.text()).to.eql(''); });",
+        "if (pm.response.code === 204) { pm.collectionVariables.unset('ownedBookId'); }"
+      ] } }]
+    },
+    {
+      "name": "18 Detail after delete",
+      "request": { "method": "GET", "url": "{{baseUrl}}/api/books/{{bookId}}" },
+      "event": [{ "listen": "test", "script": { "exec": [
+        "pm.test('status is 404', () => pm.response.to.have.status(404));",
+        "pm.test('error is BOOK_NOT_FOUND', () => pm.expect(pm.response.json().error.code).to.eql('BOOK_NOT_FOUND'));"
+      ] } }]
+    }
+  ]
+}
