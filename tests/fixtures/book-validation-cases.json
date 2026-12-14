@@ -1,0 +1,91 @@
+[
+  {
+    "name": "valid design example B003 (Manusia Setengah Salmon)",
+    "input": {
+      "id": "b003",
+      "title": "  Manusia Setengah Salmon  ",
+      "genre": "Komedi",
+      "author": "Raditya Dika",
+      "publisher": "Gagas Media",
+      "language": "Indonesia",
+      "physicalDescription": "Kondisi baik",
+      "publicationYear": 2011,
+      "isbnIssn": "978-979-780-530-2",
+      "stock": 4,
+      "synopsis": ""
+    },
+    "expectedErrors": []
+  },
+  {
+    "name": "design screenshot wrong ISBN checksum 978-979-780-530-8",
+    "input": {
+      "id": "B003",
+      "title": "Manusia Setengah Salmon",
+      "genre": "Komedi",
+      "author": "Raditya Dika",
+      "publisher": "Gagas Media",
+      "language": "Indonesia",
+      "publicationYear": 2011,
+      "isbnIssn": "978-979-780-530-8",
+      "stock": 4
+    },
+    "expectedErrors": ["isbnIssn"]
+  },
+  {
+    "name": "unknown status field triggers mass-assignment rejection",
+    "input": {
+      "id": "B008",
+      "title": "Atomic Habits",
+      "genre": "Pengembangan Diri",
+      "author": "James Clear",
+      "publisher": "Gramedia",
+      "language": "Indonesia",
+      "publicationYear": 2019,
+      "isbnIssn": "978-602-06-3317-6",
+      "stock": 0,
+      "status": "AVAILABLE"
+    },
+    "expectedErrors": ["status"]
+  },
+  {
+    "name": "unknown field triggers mass-assignment rejection",
+    "input": {
+      "id": "B003",
+      "title": "Manusia Setengah Salmon",
+      "genre": "Komedi",
+      "author": "Raditya Dika",
+      "publisher": "Gagas Media",
+      "language": "Indonesia",
+      "publicationYear": 2011,
+      "isbnIssn": "978-979-780-530-2",
+      "stock": 4,
+      "coverUrl": "/uploads/evil.png"
+    },
+    "expectedErrors": ["coverUrl"]
+  },
+  {
+    "name": "multiple invalid fields return all errors together",
+    "input": {
+      "id": "../evil",
+      "title": "   ",
+      "genre": "UnknownGenre",
+      "author": "",
+      "publisher": "",
+      "language": "   ",
+      "publicationYear": 999,
+      "isbnIssn": "123",
+      "stock": -1
+    },
+    "expectedErrors": [
+      "id",
+      "title",
+      "genre",
+      "author",
+      "publisher",
+      "language",
+      "publicationYear",
+      "isbnIssn",
+      "stock"
+    ]
+  }
+]
